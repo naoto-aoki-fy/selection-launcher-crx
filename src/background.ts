@@ -106,7 +106,13 @@ async function handleClick(info: chrome.contextMenus.OnClickData, tabId?: number
     if (!destination) return;
   }
 
-  const url = buildDestinationUrl(destination, destination.format === 'markdown' ? markdown ?? text : text);
+  let url: string;
+  try {
+    url = buildDestinationUrl(destination, destination.format === 'markdown' ? markdown ?? text : text);
+  } catch {
+    await showError('url', tabId);
+    return;
+  }
   // Chromium's navigation IPC silently clears URLs above this limit.
   if (url.length > CHROME_URL_LIMIT) {
     await showError('length', tabId);

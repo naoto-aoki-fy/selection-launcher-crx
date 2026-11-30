@@ -169,3 +169,38 @@ test('opens settings via the options API', async (t) => {
   assert.deepEqual(args(chrome.tabs.get), []);
   assert.deepEqual(args(chrome.tabs.create), []);
 });
+
+test('expands a template with the finalized Markdown selection', async (t) => {
+  const { chrome, click } = await setup(t, { format: 'markdown' });
+  const { id, name } = destination;
+  chrome.storage.local.get.mock.mockImplementation(async () => ({
+    selectionLauncher: {
+      version: 1,
+      destinations: [{ id, name, urlTemplate: 'https://example.com/?q={textEncoded}', format: 'markdown' }],
+    },
+  }));
+  chrome.scripting.executeScript.mock.mockImplementation(async () => [
+    { result: { text: 'selected', markdown: '**a/b**' } },
+  ]);
+  await click();
+  assert.deepEqual(args(chrome.tabs.create), [[
+    { url: 'https://example.com/?q=**a%2Fb**', windowId: 20, index: 3 },
+  ]]);
+});
+
+test('shows the existing URL and length errors for template expansion failures', async (t) => {
+  const { chrome, click } = await setup(t);
+  const { id, name, format } = destination;
+  chrome.storage.local.get.mock.mockImplementation(async () => ({
+    selectionLauncher: {
+      version: 1,
+      destinations: [{ id, name, urlTemplate: 'https://example.com/{textEncoded}?q={textEncoded}', format }],
+    },
+  }));
+  await click({ selectionText: '\uD800' });
+  await click({ selectionText: 'あ'.repeat(120_000) });
+  assert.deepEqual(args(chrome.tabs.create), [
+    [{ url: 'chrome-extension://launcher/error.html?reason=url', windowId: 20, index: 3 }],
+    [{ url: 'chrome-extension://launcher/error.html?reason=length', windowId: 20, index: 3 }],
+  ]);
+});

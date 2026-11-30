@@ -33,14 +33,13 @@
             <p id="name-error" class="field-error" hidden></p>
           </div>
           <div class="field">
-            <label for="url">送信先 URL</label>
-            <input id="url" name="url" type="url" placeholder="https://example.com/search" required aria-describedby="url-error">
-            <p id="url-error" class="field-error" hidden></p>
-          </div>
-          <div class="field">
-            <label for="parameter">クエリパラメータ名</label>
-            <input id="parameter" name="parameter" placeholder="q" required aria-describedby="parameter-error">
-            <p id="parameter-error" class="field-error" hidden></p>
+            <label for="url-template">URL Template</label>
+            <input id="url-template" name="urlTemplate" type="url" required aria-describedby="url-examples url-template-error">
+            <p id="url-examples" class="field-hint">
+              入力例 <code>https://example.com/{text}</code><br>
+              <code>https://example.com/foobar?q={textEncoded}</code>
+            </p>
+            <p id="url-template-error" class="field-error" hidden></p>
           </div>
           <div class="field">
             <label for="format">送信形式</label>
@@ -59,7 +58,7 @@
     </section>
 
     <p id="status" role="status"></p>
-    <p class="privacy">送信した内容は URL のクエリに含まれ、送信先やブラウザの履歴に残ることがあります。</p>
+    <p class="privacy">送信した内容は URL に含まれ、送信先やブラウザの履歴に残ることがあります。</p>
   </main>
 </body>
 </html>

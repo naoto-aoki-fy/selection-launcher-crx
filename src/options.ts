@@ -1,4 +1,4 @@
-import { validateDestination, type Destination } from './settings.js';
+import { getDestinationTemplate, validateDestination, type Destination } from './settings.js';
 import { readSettings, SETTINGS_KEY, updateDestinations } from './storage.js';
 
 const list = document.querySelector<HTMLOListElement>('#destinations')!;
@@ -12,20 +12,21 @@ const cancel = document.querySelector<HTMLButtonElement>('#cancel')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const fields = {
   name: document.querySelector<HTMLInputElement>('#name')!,
-  url: document.querySelector<HTMLInputElement>('#url')!,
-  parameter: document.querySelector<HTMLInputElement>('#parameter')!,
+  urlTemplate: document.querySelector<HTMLInputElement>('#url-template')!,
   format: document.querySelector<HTMLSelectElement>('#format')!,
 };
-const fieldNames = ['name', 'url', 'parameter', 'format'] as const;
+const fieldNames = ['name', 'urlTemplate', 'format'] as const;
 const messages = {
   required: '入力してください。',
   absoluteHttpUrl: 'http:// または https:// で始まる有効な URL を入力してください。',
   credentials: 'ユーザー名やパスワードを含まない URL を入力してください。',
+  missingPlaceholder: '{text} または {textEncoded} を URL に含めてください。',
+  authorityPlaceholder: 'ホスト名やポートにプレースホルダーは使用できません。',
   format: '送信形式を選択してください。',
 };
 const formatLabels = { text: 'プレーンテキスト', markdown: 'Markdown' };
 
-let editingId: string | undefined;
+let editing: Destination | undefined;
 let busy = false;
 let refreshVersion = 0;
 type RowAction = 'up' | 'down' | 'edit' | 'delete';
@@ -65,7 +66,7 @@ function render(destinations: Destination[]): void {
     name.textContent = destination.name;
     const details = document.createElement('p');
     details.className = 'destination-details';
-    details.textContent = `${destination.url} · ${destination.parameter} · ${formatLabels[destination.format]}`;
+    details.textContent = `${getDestinationTemplate(destination)} · ${formatLabels[destination.format]}`;
     info.append(name, details);
 
     const actions = document.createElement('div');
@@ -106,7 +107,7 @@ async function refresh(): Promise<void> {
 function clearErrors(): void {
   for (const field of fieldNames) {
     fields[field].removeAttribute('aria-invalid');
-    document.getElementById(`${field}-error`)!.hidden = true;
+    document.getElementById(`${fields[field].id}-error`)!.hidden = true;
   }
 }
 
@@ -114,11 +115,10 @@ function openEditor(destination?: Destination): void {
   form.reset();
   clearErrors();
   setStatus('');
-  editingId = destination?.id;
+  editing = destination;
   editorTitle.textContent = destination ? '送信先を編集' : '送信先を追加';
   fields.name.value = destination?.name ?? '';
-  fields.url.value = destination?.url ?? '';
-  fields.parameter.value = destination?.parameter ?? '';
+  fields.urlTemplate.value = destination ? getDestinationTemplate(destination) : '';
   fields.format.value = destination?.format ?? 'text';
   editor.hidden = false;
   fields.name.focus();
@@ -126,9 +126,9 @@ function openEditor(destination?: Destination): void {
 
 function closeEditor(): void {
   editor.hidden = true;
-  if (editingId) focusRow(editingId, 'edit');
+  if (editing) focusRow(editing.id, 'edit');
   else add.focus();
-  editingId = undefined;
+  editing = undefined;
 }
 
 async function persist(update: (destinations: Destination[]) => void, message: string): Promise<boolean> {
@@ -167,7 +167,7 @@ async function remove(destination: Destination): Promise<void> {
     if (index >= 0) destinations.splice(index, 1);
   }, '送信先を削除しました。');
   if (removed) {
-    if (editingId === destination.id) closeEditor();
+    if (editing?.id === destination.id) closeEditor();
     add.focus();
   }
 }
@@ -175,18 +175,18 @@ async function remove(destination: Destination): Promise<void> {
 async function save(): Promise<void> {
   if (busy) return;
   clearErrors();
-  const result = validateDestination({
-    name: fields.name.value,
-    url: fields.url.value,
-    parameter: fields.parameter.value,
-    format: fields.format.value,
-  });
+  const name = fields.name.value;
+  const urlTemplate = fields.urlTemplate.value.trim();
+  const format = fields.format.value;
+  const result = editing && 'parameter' in editing && urlTemplate === getDestinationTemplate(editing)
+    ? validateDestination({ name, url: editing.url, parameter: editing.parameter, format })
+    : validateDestination({ name, urlTemplate, format });
   if ('errors' in result) {
     let firstInvalid: HTMLInputElement | HTMLSelectElement | undefined;
     for (const field of fieldNames) {
       const error = result.errors[field];
       if (!error) continue;
-      const message = document.getElementById(`${field}-error`)!;
+      const message = document.getElementById(`${fields[field].id}-error`)!;
       message.textContent = messages[error];
       message.hidden = false;
       fields[field].setAttribute('aria-invalid', 'true');
@@ -196,7 +196,7 @@ async function save(): Promise<void> {
     return;
   }
 
-  const id = editingId;
+  const id = editing?.id;
   const saved = await persist((destinations) => {
     if (id === undefined) {
       destinations.push({ id: crypto.randomUUID(), ...result.value });

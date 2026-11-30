@@ -1,57 +1,84 @@
 export type Format = 'text' | 'markdown';
 
-export interface DestinationFields {
+interface CommonFields {
   name: string;
-  url: string;
-  parameter: string;
   format: Format;
 }
 
-export interface Destination extends DestinationFields {
-  id: string;
+interface LegacyFields extends CommonFields {
+  url: string;
+  parameter: string;
 }
+
+interface TemplateFields extends CommonFields {
+  urlTemplate: string;
+}
+
+export type DestinationFields = LegacyFields | TemplateFields;
+export type Destination = DestinationFields & { id: string };
+type DestinationLocation = Pick<LegacyFields, 'url' | 'parameter'> | Pick<TemplateFields, 'urlTemplate'>;
 
 export interface Settings {
   version: 1;
   destinations: Destination[];
 }
 
-type Field = keyof DestinationFields;
-type ValidationIssue = 'required' | 'absoluteHttpUrl' | 'credentials' | 'format';
+type Field = keyof LegacyFields | keyof TemplateFields;
+type ValidationIssue = 'required' | 'absoluteHttpUrl' | 'credentials' | 'format'
+  | 'missingPlaceholder' | 'authorityPlaceholder';
 type FieldErrors = Partial<Record<Field, ValidationIssue>>;
 type ValidationResult = { value: DestinationFields } | { errors: FieldErrors };
+type DestinationInput = Record<keyof LegacyFields, unknown> | Record<keyof TemplateFields, unknown>;
 
-export function validateDestination(input: Record<Field, unknown>): ValidationResult {
-  const name = typeof input.name === 'string' ? input.name.trim() : '';
-  const url = typeof input.url === 'string' ? input.url.trim() : '';
-  const parameter = typeof input.parameter === 'string' ? input.parameter.trim() : '';
+const placeholders = /\{(?:text|textEncoded)\}/g;
+
+function trim(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function validateDestination(input: DestinationInput): ValidationResult {
+  const name = trim(input.name);
   const format = input.format;
   const errors: FieldErrors = {};
 
   if (!name) errors.name = 'required';
-  if (!parameter) errors.parameter = 'required';
   if (format !== 'text' && format !== 'markdown') errors.format = 'format';
 
-  if (!url) {
-    errors.url = 'required';
+  let location: DestinationLocation;
+  if ('urlTemplate' in input) {
+    const urlTemplate = trim(input.urlTemplate);
+    const issue = validateUrl(urlTemplate, true);
+    if (issue) errors.urlTemplate = issue;
+    location = { urlTemplate };
   } else {
-    try {
-      const parsed = new URL(url);
-      const authority = /^https?:\/\/([^\s/\\?#]+)/i.exec(url)?.[1];
-      if (!authority || /[\t\r\n]/.test(url) || !parsed.hostname) {
-        errors.url = 'absoluteHttpUrl';
-      } else if (authority.includes('@') || parsed.username || parsed.password) {
-        errors.url = 'credentials';
-      }
-    } catch {
-      errors.url = 'absoluteHttpUrl';
-    }
+    const url = trim(input.url);
+    const parameter = trim(input.parameter);
+    const issue = validateUrl(url, false);
+    if (issue) errors.url = issue;
+    if (!parameter) errors.parameter = 'required';
+    location = { url, parameter };
   }
 
   if (Object.keys(errors).length || (format !== 'text' && format !== 'markdown')) {
     return { errors };
   }
-  return { value: { name, url, parameter, format } };
+  return { value: { name, ...location, format } };
+}
+
+function validateUrl(url: string, template: boolean): ValidationIssue | undefined {
+  if (!url) return 'required';
+  const authority = /^https?:\/\/([^\s/\\?#]+)/i.exec(url)?.[1];
+  if (!authority || /[\t\r\n]/.test(url)) return 'absoluteHttpUrl';
+  if (authority.includes('@')) return 'credentials';
+  if (template && authority.match(placeholders)) return 'authorityPlaceholder';
+  try {
+    const parsed = new URL(url);
+    if (!parsed.hostname) return 'absoluteHttpUrl';
+    if (parsed.username || parsed.password) return 'credentials';
+  } catch {
+    return 'absoluteHttpUrl';
+  }
+  if (template && !url.match(placeholders)) return 'missingPlaceholder';
 }
 
 export function parseSettings(raw: unknown): Settings {
@@ -65,8 +92,10 @@ export function parseSettings(raw: unknown): Settings {
         !destination.id || ids.has(destination.id)) {
       throw new Error('Invalid destination ID');
     }
-    const { id, name, url, parameter, format } = destination;
-    const result = validateDestination({ name, url, parameter, format });
+    const { id, name, url, parameter, urlTemplate, format } = destination;
+    const result = validateDestination('urlTemplate' in destination
+      ? { name, urlTemplate, format }
+      : { name, url, parameter, format });
     if ('errors' in result) throw new Error('Invalid destination');
     ids.add(id);
     return { id, ...result.value };
@@ -78,7 +107,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-export function buildDestinationUrl(destination: Pick<Destination, 'url' | 'parameter'>, selection: string): string {
+export function getDestinationTemplate(destination: DestinationLocation): string {
+  if ('urlTemplate' in destination) return destination.urlTemplate;
+
+  const url = new URL(destination.url);
+  url.searchParams.set(destination.parameter, '');
+  const target = new URLSearchParams([[destination.parameter, '']]).toString();
+  url.search = url.search.slice(1).split('&').map((entry) =>
+    entry === target ? `${entry}{textEncoded}` : entry,
+  ).join('&');
+  if (url.hash.match(placeholders)) {
+    url.hash = url.hash.replace(placeholders, (token) => encodeURIComponent(token));
+  }
+  return url.href;
+}
+
+export function buildDestinationUrl(destination: DestinationLocation, selection: string): string {
+  if ('urlTemplate' in destination) {
+    let encoded: string | undefined;
+    const expanded = destination.urlTemplate.replace(placeholders, (token) =>
+      token === '{text}' ? selection : (encoded ??= encodeURIComponent(selection)),
+    );
+    return new URL(expanded).href;
+  }
+
   const url = new URL(destination.url);
   url.searchParams.set(destination.parameter, selection);
   return url.href;

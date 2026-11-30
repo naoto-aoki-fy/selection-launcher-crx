@@ -30,7 +30,7 @@ h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
 h2 { font-size: 1.2rem; }
 
 .page-header { margin-bottom: 1.5rem; }
-.page-header p, .privacy, .destination-details, #empty { color: var(--muted); }
+.page-header p, .privacy, .destination-details, .field-hint, #empty { color: var(--muted); }
 
 .panel {
   margin-bottom: 1rem;
@@ -53,7 +53,8 @@ h2 { font-size: 1.2rem; }
 .destination:first-child { margin-top: 0.75rem; }
 .destination:last-child { padding-bottom: 0; }
 .destination-info { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
-.destination-details, .privacy { font-size: 0.9rem; }
+.destination-details, .privacy, .field-hint { font-size: 0.9rem; }
+.field-hint { margin-top: 0.25rem; overflow-wrap: anywhere; }
 #empty { margin-top: 1rem; }
 #status:not(:empty) { margin-bottom: 0.75rem; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
