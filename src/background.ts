@@ -5,6 +5,7 @@ const ROOT_ID = 'launcher';
 const SETTINGS_ID = 'settings';
 const DESTINATION_PREFIX = 'destination:';
 const CHROME_URL_LIMIT = 2 * 1024 * 1024;
+const UNGROUPED = -1;
 type ErrorReason = 'length' | 'url' | 'tab' | 'settings';
 
 let menuUpdates = Promise.resolve();
@@ -79,7 +80,8 @@ async function readMarkdown(info: chrome.contextMenus.OnClickData, tabId: number
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  void handleClick(info, tab?.id).catch(() => showError('settings')).catch(() => {
+  const tabId = tab?.id;
+  void handleClick(info, tabId).catch(() => showError('settings', tabId)).catch(() => {
     console.error('Selection Launcher could not open its error page.');
   });
 });
@@ -107,21 +109,38 @@ async function handleClick(info: chrome.contextMenus.OnClickData, tabId?: number
   const url = buildDestinationUrl(destination, destination.format === 'markdown' ? markdown ?? text : text);
   // Chromium's navigation IPC silently clears URLs above this limit.
   if (url.length > CHROME_URL_LIMIT) {
-    await showError('length');
+    await showError('length', tabId);
     return;
   }
   try {
-    await chrome.tabs.create({ url });
+    await openTab(url, tabId);
   } catch (error) {
     // Chrome's raw error can contain the complete URL and selected text.
     const message = error instanceof Error ? error.message : '';
     const reason = /too long|exceeds?.*length/i.test(message) ? 'length'
       : /invalid url/i.test(message) ? 'url'
       : 'tab';
-    await showError(reason);
+    await showError(reason, tabId);
   }
 }
 
-async function showError(reason: ErrorReason): Promise<void> {
-  await chrome.tabs.create({ url: chrome.runtime.getURL(`error.html?reason=${reason}`) });
+async function openTab(url: string, sourceTabId?: number): Promise<void> {
+  const source = sourceTabId === undefined ? undefined
+    : await chrome.tabs.get(sourceTabId).catch(() => undefined);
+  const tab = await chrome.tabs.create(source ? { url, windowId: source.windowId, index: source.index + 1 } : { url });
+  if (!source || tab.id === undefined || tab.groupId === source.groupId) return;
+
+  try {
+    if (source.groupId === UNGROUPED) {
+      await chrome.tabs.ungroup(tab.id);
+    } else {
+      await chrome.tabs.group({ tabIds: tab.id, groupId: source.groupId });
+    }
+  } catch {
+    // The tab is already open. A group change may fail if the group was closed or moved.
+  }
+}
+
+async function showError(reason: ErrorReason, tabId?: number): Promise<void> {
+  await openTab(chrome.runtime.getURL(`error.html?reason=${reason}`), tabId);
 }
