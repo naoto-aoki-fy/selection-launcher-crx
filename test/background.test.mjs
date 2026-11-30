@@ -32,6 +32,7 @@ async function setup(t, { groupId = -1, format = 'text' } = {}) {
     scripting: { executeScript: t.mock.fn() },
     tabs: {
       get: t.mock.fn(async () => source),
+      query: t.mock.fn(async () => []),
       create: t.mock.fn(async () => ({ id: 30, groupId })),
       group: t.mock.fn(async () => {}),
       ungroup: t.mock.fn(async () => {}),
@@ -59,6 +60,23 @@ test('opens a destination immediately to the right of an ungrouped source', asyn
   assert.deepEqual(args(chrome.tabs.create), [[{ url: destinationUrl, windowId: 20, index: 3 }]]);
   assert.deepEqual(args(chrome.tabs.group), []);
   assert.deepEqual(args(chrome.tabs.ungroup), []);
+});
+
+test('pins the destination when inserting it between two pinned tabs', async (t) => {
+  const { chrome, click } = await setup(t);
+  chrome.tabs.get.mock.mockImplementation(async () => ({ ...source, pinned: true }));
+  chrome.tabs.query.mock.mockImplementation(async () => [{ id: 11, index: 3, pinned: true }]);
+  await click();
+  assert.deepEqual(args(chrome.tabs.query), [[{ windowId: 20, index: 3, pinned: true }]]);
+  assert.deepEqual(args(chrome.tabs.create), [[{ url: destinationUrl, windowId: 20, index: 3, pinned: true }]]);
+});
+
+test('opens an unpinned destination directly after the last pinned tab', async (t) => {
+  const { chrome, click } = await setup(t);
+  chrome.tabs.get.mock.mockImplementation(async () => ({ ...source, pinned: true }));
+  await click();
+  assert.deepEqual(args(chrome.tabs.query), [[{ windowId: 20, index: 3, pinned: true }]]);
+  assert.deepEqual(args(chrome.tabs.create), [[{ url: destinationUrl, windowId: 20, index: 3 }]]);
 });
 
 test('keeps membership when Chrome inserts the new tab in the middle of the source group', async (t) => {

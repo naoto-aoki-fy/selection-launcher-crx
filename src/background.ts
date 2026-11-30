@@ -127,8 +127,21 @@ async function handleClick(info: chrome.contextMenus.OnClickData, tabId?: number
 async function openTab(url: string, sourceTabId?: number): Promise<void> {
   const source = sourceTabId === undefined ? undefined
     : await chrome.tabs.get(sourceTabId).catch(() => undefined);
-  const tab = await chrome.tabs.create(source ? { url, windowId: source.windowId, index: source.index + 1 } : { url });
-  if (!source || tab.id === undefined || tab.groupId === source.groupId) return;
+  if (!source) {
+    await chrome.tabs.create({ url });
+    return;
+  }
+
+  const { windowId } = source;
+  const index = source.index + 1;
+  const placement: chrome.tabs.CreateProperties = { url, windowId, index };
+  if (source.pinned) {
+    // Chrome only allows pinned tabs to be inserted within the pinned section.
+    const [nextPinnedTab] = await chrome.tabs.query({ windowId, index, pinned: true });
+    if (nextPinnedTab) placement.pinned = true;
+  }
+  const tab = await chrome.tabs.create(placement);
+  if (tab.id === undefined || tab.groupId === source.groupId) return;
 
   try {
     if (source.groupId === UNGROUPED) {
