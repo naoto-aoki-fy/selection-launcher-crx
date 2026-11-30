@@ -71,6 +71,8 @@ function cloneSelection(range: Range): HTMLElement | undefined {
 
 function resolveLinks(container: HTMLElement): void {
   for (const element of container.querySelectorAll('a[href], img[src]')) {
+    // Tooltip text is not part of the selection.
+    element.removeAttribute('title');
     const attribute = element.tagName === 'A' ? 'href' : 'src';
     const value = element.getAttribute(attribute);
     try {
@@ -163,6 +165,7 @@ function captureSelection(): { url: string; text: string; markdown: string } | u
   if (!container) return;
   resolveLinks(container);
   normalizeTables(container);
+  for (const lineBreak of container.querySelectorAll('pre br')) lineBreak.replaceWith('\n');
 
   const converter = new TurndownService({
     headingStyle: 'atx',
