@@ -13,6 +13,12 @@ npm run build
 
 In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the generated `dist/` directory. Run `npm test` to build the extension and run the automated tests.
 
+You can also load the extension from a GitHub Release.
+
+1. Download `selection-launcher-vX.Y.Z.zip` from the release assets.
+2. Extract the ZIP into a folder and locate `manifest.json` at the root of the extracted files.
+3. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
+
 ## Configure and use
 
 1. Right-click a web page and choose **Selection Launcher — 設定を開く** to open the Japanese settings screen.
