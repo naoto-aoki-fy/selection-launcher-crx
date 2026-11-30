@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f4f6fa, #141821);
+  --panel: light-dark(#fff, #1d2430);
+  --ink: light-dark(#16233a, #f0f4fc);
+  --muted: light-dark(#4d5c74, #b0bfd5);
+  --border: light-dark(#c8d1e0, #4b5a70);
+  --accent: light-dark(#2052a8, #a8c7ff);
+  --on-accent: light-dark(#fff, #122142);
+  --error: light-dark(#a42328, #ffb4ab);
+  font: 16px/1.6 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--background);
+}
+
+main {
+  max-width: 52rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
+h2 { font-size: 1.2rem; }
+
+.page-header { margin-bottom: 1.5rem; }
+.page-header p, .privacy, .destination-details, #empty { color: var(--muted); }
+
+.panel {
+  margin-bottom: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.section-heading, .destination, .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-heading, .destination { justify-content: space-between; }
+.destinations { list-style: none; margin: 0; padding: 0; }
+.destination { padding-block: 0.75rem; border-top: 1px solid var(--border); }
+.destination:first-child { margin-top: 0.75rem; }
+.destination:last-child { padding-bottom: 0; }
+.destination-info { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
+.destination-details, .privacy { font-size: 0.9rem; }
+#empty { margin-top: 1rem; }
+#status:not(:empty) { margin-bottom: 0.75rem; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.field { margin-block: 0.75rem; }
+label { display: block; margin-bottom: 0.25rem; font-weight: 600; }
+
+input, select, button {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+}
+
+input, select { width: 100%; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+button:hover:not(:disabled) { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[aria-invalid="true"] { border-color: var(--error); }
+.field-error, [data-error="true"] { color: var(--error); }

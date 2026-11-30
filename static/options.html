@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Selection Launcher の設定</title>
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Selection Launcher の設定</h1>
+      <p>選択したテキストを右クリックメニューから送信する宛先を管理します。</p>
+    </header>
+
+    <section class="panel" aria-labelledby="destinations-title">
+      <div class="section-heading">
+        <h2 id="destinations-title">送信先</h2>
+        <button id="add" class="primary" type="button" disabled>送信先を追加</button>
+      </div>
+      <p id="empty" hidden>送信先はまだ登録されていません。</p>
+      <ol id="destinations" class="destinations"></ol>
+    </section>
+
+    <section id="editor" class="panel" aria-labelledby="editor-title" hidden>
+      <h2 id="editor-title"></h2>
+      <form id="destination-form" novalidate>
+        <fieldset id="fields">
+          <div class="field">
+            <label for="name">名前</label>
+            <input id="name" name="name" required aria-describedby="name-error">
+            <p id="name-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="url">送信先 URL</label>
+            <input id="url" name="url" type="url" placeholder="https://example.com/search" required aria-describedby="url-error">
+            <p id="url-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="parameter">クエリパラメータ名</label>
+            <input id="parameter" name="parameter" placeholder="q" required aria-describedby="parameter-error">
+            <p id="parameter-error" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="format">送信形式</label>
+            <select id="format" name="format" aria-describedby="format-error">
+              <option value="text">プレーンテキスト</option>
+              <option value="markdown">Markdown</option>
+            </select>
+            <p id="format-error" class="field-error" hidden></p>
+          </div>
+          <div class="buttons">
+            <button class="primary" type="submit">保存</button>
+            <button id="cancel" type="button">キャンセル</button>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+
+    <p id="status" role="status"></p>
+    <p class="privacy">送信した内容は URL のクエリに含まれ、送信先やブラウザの履歴に残ることがあります。</p>
+  </main>
+</body>
+</html>

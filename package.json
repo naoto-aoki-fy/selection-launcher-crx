@@ -1,0 +1,23 @@
+{
+  "name": "selection-launcher",
+  "version": "1.0.0",
+  "description": "Launch configurable destinations from selected text in Chrome",
+  "scripts": {
+    "test": "npm run build && node --test",
+    "build": "tsc && node scripts/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naoto-aoki-fy/selection-launcher-crx.git"
+  },
+  "dependencies": {
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "type": "module"
+}
