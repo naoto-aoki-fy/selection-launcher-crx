@@ -1,4 +1,4 @@
-name: Build and draft extension release
+name: Build and publish extension release
 
 on:
   push:
@@ -55,7 +55,7 @@ jobs:
           git fetch --prune origin 'refs/tags/*:refs/tags/*'
           tag=$(git for-each-ref --format='%(refname:strip=2)' refs/tags | python3 scripts/package-release.py)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Create tag and draft release
+      - name: Create tag and publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,4 +64,4 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
             -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" --silent
           gh release create "$RELEASE_TAG" "selection-launcher-$RELEASE_TAG.zip" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$RELEASE_TAG" --generate-notes
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$RELEASE_TAG" --generate-notes
